@@ -23,6 +23,19 @@ jobs:
       - name: Build (Release|x86)
         run: msbuild "Filename Randomizer.sln" /p:Configuration=Release /p:Platform=x86 /m /nologo /verbosity:minimal
 
+      - name: Test the folder queue
+        shell: powershell
+        timeout-minutes: 5
+        run: .\tests\queue-smoke.ps1
+
+      - name: Upload test screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-screenshots
+          path: test-output/
+          if-no-files-found: ignore
+
       - name: Locate or install Inno Setup
         shell: pwsh
         run: |
