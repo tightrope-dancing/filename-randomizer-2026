@@ -5,12 +5,15 @@ param(
     [string]$ScreenshotDir = "test-output"
 )
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing, System.Windows.Forms
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase, System.Drawing, System.Windows.Forms
 Add-Type @'
 using System; using System.Runtime.InteropServices;
 public static class Win {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
 }
 '@
 $Title = 'Filename Randomizer'
@@ -52,6 +55,27 @@ function QueueItems {
 }
 function QueueNames { @(QueueItems | ForEach-Object { Split-Path $_.Current.Name -Leaf } | Sort-Object) }
 function Click($id) { [Win]::PostMessage([IntPtr](Control $id).Current.NativeWindowHandle, $BM_CLICK, 0, 0) | Out-Null }
+function MouseClick($element) {
+    $r = $element.Current.BoundingRectangle
+    [Win]::SetCursorPos([int]($r.X + 20), [int]($r.Y + 8)) | Out-Null
+    [Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 300
+}
+# Every control inside the window, none on top of another, and each button wide enough for its text.
+function LayoutProblems {
+    $ids = 'directoryNameTextBox','browseButton','folderListLabel','folderListBox','pinButton','queueListLabel','queueListBox',
+           'queueAddButton','queueRemoveButton','queueClearButton','hideFilesCheckBox','lengthLabel','lengthTrackBar','renameButton'
+    $win = (MainWindow).Current.BoundingRectangle
+    $boxes = @{}
+    foreach ($id in $ids) { $boxes[$id] = (Control $id).Current.BoundingRectangle; if (-not $win.Contains($boxes[$id])) { "$id outside window" } }
+    for ($i = 0; $i -lt $ids.Count; $i++) { for ($j = $i + 1; $j -lt $ids.Count; $j++) {
+        $o = [Windows.Rect]::Intersect($boxes[$ids[$i]], $boxes[$ids[$j]])
+        if (-not $o.IsEmpty -and $o.Width -gt 0 -and $o.Height -gt 0) { "$($ids[$i]) overlaps $($ids[$j])" } } }
+    $font = New-Object Drawing.Font 'Microsoft Sans Serif', 8.25
+    foreach ($id in $ids -like '*Button') {
+        $need = [Windows.Forms.TextRenderer]::MeasureText((Control $id).Current.Name, $font).Width + 6
+        if ($need -gt $boxes[$id].Width) { "$id text needs $need px" } }
+}
 function Dialog { WaitFor 'a message box' { $h = [Win]::FindWindow('#32770', $Title); if ($h -ne [IntPtr]::Zero) { $h } } }
 function DialogText($h) {
     $c = New-Object Windows.Automation.PropertyCondition ([Windows.Automation.AutomationElement]::ControlTypeProperty), ([Windows.Automation.ControlType]::Text)
@@ -88,8 +112,17 @@ try {
     Check 'label shows the count' ((Control 'queueListLabel').Current.Name -match '12') (Control 'queueListLabel').Current.Name
     Check 'button says Rename queue' ((Control 'renameButton').Current.Name -eq 'Rename queue') (Control 'renameButton').Current.Name
 
-    $item = QueueItems | Where-Object { $_.Current.Name -like '*folder 12' }
-    $item.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $layout = @(LayoutProblems)
+    Check 'layout: nothing overlaps or is cut off' ($layout.Count -eq 0) ($layout -join '; ')
+
+    # Real mouse and keyboard input: selecting through UI Automation doesn't raise the selection event.
+    [Win]::SetForegroundWindow([IntPtr](MainWindow).Current.NativeWindowHandle) | Out-Null
+    MouseClick (Control 'queueListBox')
+    foreach ($i in 1..12) {
+        $sel = (Control 'queueListBox').GetCurrentPattern([Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+        if ($sel -and $sel[0].Current.Name -like '*folder 12') { break }
+        [Windows.Forms.SendKeys]::SendWait('{DOWN}'); Start-Sleep -Milliseconds 100
+    }
     WaitFor 'Remove to enable' { (Control 'queueRemoveButton').Current.IsEnabled } | Out-Null
     Shot 'queue'
     Click 'queueRemoveButton'
