@@ -1,6 +1,6 @@
 [Setup]
 AppName=Filename Randomizer
-AppVersion=1.3.0
+AppVersion=1.4.0
 AppPublisher=xdpirate
 DefaultDirName={autopf}\Filename Randomizer
 DefaultGroupName=Filename Randomizer
@@ -21,7 +21,7 @@ Name: "{group}\Uninstall Filename Randomizer"; Filename: "{uninstallexe}"
 
 [Registry]
 ; Add right-click context menu entry for folders
-Root: HKLM; Subkey: "SOFTWARE\Classes\Directory\shell\RandomizeFilenames"; ValueType: string; ValueName: ""; ValueData: "Randomize Filenames"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "SOFTWARE\Classes\Directory\shell\RandomizeFilenames"; ValueType: string; ValueName: ""; ValueData: "Add to Filename Randomizer"; Flags: uninsdeletekey
 Root: HKLM; Subkey: "SOFTWARE\Classes\Directory\shell\RandomizeFilenames\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Filename Randomizer.exe"" ""%1"""; Flags: uninsdeletekey
 
 [Code]
