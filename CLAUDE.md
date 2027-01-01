@@ -28,7 +28,7 @@ anything else here. `README.md` covers features, usage and version history.
 
 - The `.vbproj` is the old style: every new `.vb` file needs its own `<Compile Include="..." />` line.
 - `My Project/Application.Designer.vb` and `Application.myapp` hold the same settings; change both. The
-  same goes for `Settings.Designer.vb`, `Settings.settings` and `app.config`.
+  same goes for `Settings.Designer.vb` and `Settings.settings`.
 - User settings are stored per assembly version. `MainForm_Load` carries them forward once after an
   update through `UpgradeRequired`; keep that when adding settings.
 - Keep the registry key name `RandomizeFilenames` in the installer even though the menu label changed.
